@@ -16,7 +16,6 @@ import { searchEvents } from './services/searchService'
 import { getStoredUser, logout } from './services/authService'
 import { getUserBookings } from './services/bookingService'
 import { getShowtimeById } from './data/showtimesData'
-import { SPOTLIGHT_ITEMS } from './data/displayMetadata'
 import { Navbar } from './components/Navbar'
 import { HeroBanner } from './components/discovery/HeroBanner'
 import { EventShelf } from './components/discovery/EventShelf'
@@ -56,9 +55,7 @@ function EventDetailRoute({
     let isCurrent = true
 
     // Check if event is already loaded in memory
-    const existing =
-      backendEvents.find((e) => String(e.id) === id) ||
-      SPOTLIGHT_ITEMS.find((e) => String(e.id) === id)
+    const existing = backendEvents.find((e) => String(e.id) === id)
 
     if (existing) {
       setEvent(existing)
@@ -289,9 +286,8 @@ export function App() {
         const bookings = await getUserBookings()
         if (!isCurrent) return
 
-        const allKnownEvents = [...backendEvents, ...SPOTLIGHT_ITEMS]
         const mapped: SavedBooking[] = bookings.map((b) => {
-          const ev = allKnownEvents.find((item) => String(item.id) === String(b.eventId))
+          const ev = backendEvents.find((item) => String(item.id) === String(b.eventId))
           const showtime = getShowtimeById(b.eventId, b.showId, ev?.city)
           return {
             bookingId: b.bookingId,
@@ -347,9 +343,8 @@ export function App() {
         setSearchResults(results)
       } catch (err) {
         console.warn('API Gateway /api/search failed:', err)
-        // Fallback local filtering over loaded events + spotlights
-        const combined = [...backendEvents, ...SPOTLIGHT_ITEMS]
-        const filtered = combined.filter((item) => {
+        // Fallback local filtering over loaded events
+        const filtered = backendEvents.filter((item) => {
           const matchesQuery =
             !hasQuery ||
             item.title.toLowerCase().includes(query.toLowerCase()) ||
@@ -551,9 +546,9 @@ export function App() {
     setConfirmedBookingSeats(reconstructedSeats)
   }
 
-  // Filtered lists for Discovery View
+  // Filtered lists for Discovery View (only database-backed events)
   const allDisplayItems = useMemo(
-    () => (searchResults !== null ? searchResults : [...backendEvents, ...SPOTLIGHT_ITEMS]),
+    () => (searchResults !== null ? searchResults : backendEvents),
     [searchResults, backendEvents]
   )
   const movieItems = useMemo(
@@ -605,9 +600,9 @@ export function App() {
                 )}
 
                 {/* Spotlight Banner on Discovery */}
-                {searchResults === null && activeCategory === 'ALL' && searchQuery === '' && (
+                {searchResults === null && activeCategory === 'ALL' && searchQuery === '' && backendEvents.length > 0 && (
                   <HeroBanner
-                    items={SPOTLIGHT_ITEMS}
+                    items={backendEvents.slice(0, 3)}
                     onSelectEvent={handleOpenEventDetail}
                   />
                 )}
@@ -659,7 +654,7 @@ export function App() {
                     ) : (
                       <EventShelf
                         title={searchQuery ? `Search Results for "${searchQuery}"` : `Events in ${selectedCity}`}
-                        subtitle="Live results returned through Spring Cloud API Gateway"
+                        subtitle="Live results"
                         items={searchResults}
                         badge={<Badge variant="accent">Filtered View</Badge>}
                         onSelectItem={handleOpenEventDetail}

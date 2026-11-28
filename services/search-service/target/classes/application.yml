@@ -1,8 +1,21 @@
 server:
   port: ${SERVER_PORT:8084}
+
 spring:
   application:
     name: search-service
+  config:
+    import: optional:file:.env[.properties],optional:file:../../.env[.properties]
+  datasource:
+    url: ${DB_URL}
+    driver-class-name: ${DB_DRIVER:org.postgresql.Driver}
+    username: ${DB_USERNAME}
+    password: ${DB_PASSWORD}
+  jpa:
+    hibernate:
+      ddl-auto: none
+    show-sql: false
+
 management:
   endpoints:
     web:

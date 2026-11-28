@@ -45,8 +45,8 @@ export function SeatSelectionView({
       ))
       // Also deselect any seat that became booked
       setSelectedSeatIds((prev) => prev.filter((id) => !bookedSet.has(id)))
-    } catch {
-      // If backend unavailable, just use the raw generated seats
+    } catch (err) {
+      console.warn('Failed to fetch booked seats:', err)
       setSeats(rawSeats)
     }
   }, [showtime.id, rawSeats])
