@@ -14,6 +14,7 @@ import type { User, SavedBooking } from './types/user'
 import { getEvents, getEventById } from './services/eventService'
 import { searchEvents } from './services/searchService'
 import { getStoredUser, logout } from './services/authService'
+import { getUserBookings } from './services/bookingService'
 import { getShowtimeById } from './data/showtimesData'
 import { SPOTLIGHT_ITEMS } from './data/displayMetadata'
 import { Navbar } from './components/Navbar'
@@ -226,17 +227,9 @@ export function App() {
   const [confirmedEvent, setConfirmedEvent] = useState<EventItem | null>(null)
   const [confirmedShowtime, setConfirmedShowtime] = useState<Showtime | null>(null)
 
-  // User & Saved Bookings State (Persisted in localStorage with JWT)
+  // User & Saved Bookings State (Loaded from PostgreSQL via booking-service)
   const [currentUser, setCurrentUser] = useState<User | null>(() => getStoredUser())
-
-  const [savedBookings, setSavedBookings] = useState<SavedBooking[]>(() => {
-    try {
-      const stored = localStorage.getItem('hm_saved_bookings')
-      return stored ? (JSON.parse(stored) as SavedBooking[]) : []
-    } catch {
-      return []
-    }
-  })
+  const [savedBookings, setSavedBookings] = useState<SavedBooking[]>([])
 
   // Data & Network State
   const [backendEvents, setBackendEvents] = useState<EventItem[]>([])
@@ -281,6 +274,56 @@ export function App() {
       isCurrent = false
     }
   }, [retryKey])
+
+  // Load user's booking records from PostgreSQL whenever signed in
+  useEffect(() => {
+    if (!currentUser) {
+      setSavedBookings([])
+      return
+    }
+
+    let isCurrent = true
+
+    async function loadUserBookings() {
+      try {
+        const bookings = await getUserBookings()
+        if (!isCurrent) return
+
+        const allKnownEvents = [...backendEvents, ...SPOTLIGHT_ITEMS]
+        const mapped: SavedBooking[] = bookings.map((b) => {
+          const ev = allKnownEvents.find((item) => String(item.id) === String(b.eventId))
+          const showtime = getShowtimeById(b.eventId, b.showId, ev?.city)
+          return {
+            bookingId: b.bookingId,
+            eventId: b.eventId,
+            eventTitle: ev?.title || `Event ${b.eventId}`,
+            eventCategory: ev?.category || 'EVENT',
+            posterUrl: ev?.posterUrl || '',
+            venueName: showtime.venueName,
+            city: showtime.city,
+            date: showtime.date,
+            time: showtime.time,
+            screen: showtime.screen,
+            seatIds: b.seatIds,
+            totalAmount: Number(b.totalAmount ?? 0),
+            status: b.status,
+            createdAt: b.createdAt,
+            paymentMethod: b.paymentMethod || 'Stripe Card',
+          }
+        })
+
+        setSavedBookings(mapped)
+      } catch (err) {
+        console.warn('Failed to fetch user bookings from database:', err)
+      }
+    }
+
+    loadUserBookings()
+
+    return () => {
+      isCurrent = false
+    }
+  }, [currentUser, backendEvents])
 
   // Search trigger function invoked on filter changes
   const triggerSearch = useCallback(
@@ -431,11 +474,7 @@ export function App() {
       paymentMethod,
     }
 
-    setSavedBookings((prev) => {
-      const updated = [newRecord, ...prev]
-      localStorage.setItem('hm_saved_bookings', JSON.stringify(updated))
-      return updated
-    })
+    setSavedBookings((prev) => [newRecord, ...prev])
   }
 
   const handleCloseBookingSuccess = () => {
@@ -449,6 +488,7 @@ export function App() {
   const handleSignOut = () => {
     logout()
     setCurrentUser(null)
+    setSavedBookings([])
     setIsBookingsModalOpen(false)
   }
 

@@ -150,7 +150,7 @@ export function generateShowtimes(eventId: string, city: string, date: string): 
 
 /**
  * Generates an interactive cinema seat matrix (Rows A through H, 12 seats per row).
- * Preset with realistic occupied/reserved seats for immersion.
+ * All seats start as AVAILABLE; actual reserved/booked seats are merged from PostgreSQL.
  */
 export function generateSeatMatrix(showtime: Showtime): Seat[] {
   const rows: { row: string; tier: SeatTier }[] = [
@@ -164,29 +164,19 @@ export function generateSeatMatrix(showtime: Showtime): Seat[] {
     { row: 'H', tier: 'VIP' },
   ]
 
-  // Deterministic set of reserved seats based on showtime ID length/chars
-  const reservedSeed = new Set([
-    'B4', 'B5', 'B8', 'B9',
-    'C5', 'C6', 'C7',
-    'D3', 'D4', 'D9', 'D10',
-    'E6', 'E7',
-    'G5', 'G6', 'G7', 'G8',
-  ])
-
   const seats: Seat[] = []
 
   rows.forEach(({ row, tier }) => {
     const price = showtime.priceTiers[tier]
     for (let num = 1; num <= 12; num++) {
       const id = `${row}${num}`
-      const isReserved = reservedSeed.has(id)
       seats.push({
         id,
         row,
         number: num,
         tier,
         price,
-        status: isReserved ? 'RESERVED' : 'AVAILABLE',
+        status: 'AVAILABLE',
       })
     }
   })

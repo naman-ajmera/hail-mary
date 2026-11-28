@@ -35,9 +35,6 @@ export function BookingSuccessModal({
           </div>
           <div>
             <h3>Booking Created Successfully!</h3>
-            <p className="hm-ticket-subtitle">
-              Your ticket request has been acknowledged by the Booking Microservice.
-            </p>
           </div>
           <button
             type="button"

@@ -466,7 +466,7 @@ export function PaymentModal({
         )}
 
         <p className="hm-payment-note">
-          🔒 Secure 256-bit Stripe test-mode checkout. Bookings are persisted in H2 database via <code>booking-service</code> (:8082).
+          🔒 Secure 256-bit Stripe test-mode checkout.
         </p>
       </div>
     </div>
