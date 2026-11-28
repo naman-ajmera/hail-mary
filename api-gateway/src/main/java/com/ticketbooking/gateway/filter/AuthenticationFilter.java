@@ -84,11 +84,12 @@ public class AuthenticationFilter implements GlobalFilter, Ordered {
             return false;
         }
 
-        // Public read-only catalogue endpoints
+        // Public read-only catalogue and seat availability endpoints
         if (method == HttpMethod.GET && (
                 path.startsWith("/api/events") ||
                 path.startsWith("/api/shows") ||
-                path.startsWith("/api/search")
+                path.startsWith("/api/search") ||
+                (path.startsWith("/api/bookings/shows/") && path.endsWith("/booked-seats"))
         )) {
             return false;
         }
