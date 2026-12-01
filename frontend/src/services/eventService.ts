@@ -1,6 +1,7 @@
 import { request } from './apiClient'
 import type { BackendEvent, EventItem } from '../types/api'
 import { DEFAULT_POSTERS, KNOWN_ITEM_METADATA, SPOTLIGHT_ITEMS } from '../data/displayMetadata'
+import { getLowestTicketPrice } from '../data/showtimesData'
 
 /**
  * Service to interact with the backend Event Service via API Gateway.
@@ -36,7 +37,7 @@ export async function getEvents(city?: string, category?: string): Promise<Event
       formats: evt.formats && evt.formats.length > 0 ? evt.formats : (meta?.formats ?? ['Standard 2D']),
       languages: evt.languages && evt.languages.length > 0 ? evt.languages : (meta?.languages ?? ['English']),
       venue: evt.venue ?? meta?.venue ?? `${evt.city || 'Central'} Cinema Hall`,
-      priceFrom: evt.priceFrom ?? meta?.priceFrom ?? 12.00,
+      priceFrom: getLowestTicketPrice(evt.city || 'Dublin'),
       description: evt.description ?? meta?.description ?? 'Experience top-tier entertainment and storytelling at your local venue.',
     }
   })

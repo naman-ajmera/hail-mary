@@ -118,6 +118,19 @@ export function getVenuesForCity(city: string): VenueSchedule[] {
   ]
 }
 
+
+export function getLowestTicketPrice(city: string): number {
+  const venues = getVenuesForCity(city)
+
+  const prices = venues.flatMap((venue) =>
+    venue.screens.flatMap((screen) =>
+      Object.values(screen.prices)
+    )
+  )
+
+  return Math.min(...prices)
+}
+
 /**
  * Builds Showtime list for an event across available venues and the selected date.
  */
