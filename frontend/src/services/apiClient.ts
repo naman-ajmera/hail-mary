@@ -38,13 +38,17 @@ export async function request<T>(endpoint: string, options: RequestInit = {}): P
     })
 
     if (!response.ok) {
-      let errorDetails: unknown
-      try {
-        errorDetails = await response.json()
-      } catch {
-        errorDetails = await response.text()
-      }
+      const responseBody = await response.text()
 
+      let errorDetails: unknown = responseBody
+
+      if (responseBody) {
+       try {
+          errorDetails = JSON.parse(responseBody)
+       } catch {
+          errorDetails = responseBody
+       }
+      }
       // Extract detailed server error message if available
       let detailedMessage = `API Request failed with status ${response.status} (${response.statusText})`
       if (typeof errorDetails === 'object' && errorDetails !== null) {

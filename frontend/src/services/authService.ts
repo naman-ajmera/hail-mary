@@ -1,4 +1,4 @@
-import { request } from './apiClient'
+import { request, ApiError } from './apiClient'
 import type { User, AuthResponse, LoginCredentials, RegisterData } from '../types/user'
 
 const TOKEN_KEY = 'hm_token'
@@ -40,13 +40,27 @@ function persistSession(auth: AuthResponse): User {
 }
 
 export async function login(credentials: LoginCredentials): Promise<{ user: User; auth: AuthResponse }> {
-  const auth = await request<AuthResponse>('/api/auth/login', {
-    method: 'POST',
-    body: JSON.stringify(credentials),
-  })
+  try {
+    const auth = await request<AuthResponse>('/api/auth/login', {
+      method: 'POST',
+      body: JSON.stringify(credentials),
+    })
 
-  const user = persistSession(auth)
-  return { user, auth }
+    const user = persistSession(auth)
+    return { user, auth }
+
+  } catch (error) {
+    if (error instanceof ApiError && error.status === 401) {
+      throw new ApiError(
+       'Invalid email or password. New user? Please sign up first using the Create Account tab.',
+        error.status,
+        error.statusText,
+        error.details
+      )
+    }
+
+    throw error
+  }
 }
 
 export async function register(data: RegisterData): Promise<{ user: User; auth: AuthResponse }> {
