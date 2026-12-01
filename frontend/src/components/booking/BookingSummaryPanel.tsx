@@ -1,7 +1,6 @@
 import type { EventItem } from '../../types/api'
 import type { Showtime, Seat } from '../../types/booking'
-import { useCountdown } from '../../hooks/useCountdown'
-import { ClockIcon, TicketIcon, XIcon } from '../common/Icons'
+import { XIcon, TicketIcon } from '../common/Icons'
 
 interface BookingSummaryPanelProps {
   event: EventItem
@@ -22,15 +21,13 @@ export function BookingSummaryPanel({
   isSubmitting,
   error,
 }: BookingSummaryPanelProps) {
-  const { formattedTime, isExpired } = useCountdown(600)
-
   // Calculations
   const seatSubtotal = selectedSeats.reduce((acc, s) => acc + s.price, 0)
   const convenienceFeePerTicket = 1.50
   const totalConvenienceFee = selectedSeats.length > 0 ? selectedSeats.length * convenienceFeePerTicket : 0
   const grandTotal = seatSubtotal + totalConvenienceFee
 
-  const isButtonDisabled = selectedSeats.length === 0 || isSubmitting || isExpired
+  const isButtonDisabled = selectedSeats.length === 0 || isSubmitting
 
   return (
     <aside className="hm-booking-summary-panel">
@@ -38,12 +35,7 @@ export function BookingSummaryPanel({
         {/* Header */}
         <div className="hm-summary-header">
           <h3 className="hm-summary-title">Booking Summary</h3>
-          <div className={`hm-countdown-badge ${isExpired ? 'hm-countdown-badge--expired' : ''}`}>
-            <ClockIcon width={14} height={14} />
-            <span>{isExpired ? 'Session Expired' : formattedTime}</span>
-          </div>
         </div>
-
         {/* Event & Showtime Snapshot */}
         <div className="hm-summary-event">
           <img

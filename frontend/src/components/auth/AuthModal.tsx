@@ -19,6 +19,15 @@ export function AuthModal({ isOpen, onClose, onLoginSuccess }: AuthModalProps) {
 
   if (!isOpen) return null
 
+  const handleClose = () => {
+  setName('')
+  setEmail('')
+  setPassword('')
+  setError(null)
+  setTab('LOGIN')
+  onClose()
+}
+
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault()
     setError(null)
@@ -55,7 +64,7 @@ export function AuthModal({ isOpen, onClose, onLoginSuccess }: AuthModalProps) {
         })
         onLoginSuccess(user)
       }
-      onClose()
+    handleClose()
     } catch (err: unknown) {
       const msg = err instanceof Error ? err.message : 'Authentication failed. Please try again.'
       setError(msg)
@@ -65,7 +74,7 @@ export function AuthModal({ isOpen, onClose, onLoginSuccess }: AuthModalProps) {
   }
 
   return (
-    <div className="hm-modal-backdrop" onClick={onClose} role="dialog" aria-modal="true">
+    <div className="hm-modal-backdrop" onClick={handleClose} role="dialog" aria-modal="true">
       <div className="hm-modal-card hm-modal-card--auth" onClick={(e) => e.stopPropagation()}>
         <div className="hm-modal-header">
           <div className="hm-modal-title">
@@ -75,7 +84,7 @@ export function AuthModal({ isOpen, onClose, onLoginSuccess }: AuthModalProps) {
           <button
             type="button"
             className="hm-icon-button"
-            onClick={onClose}
+            onClick={handleClose}
             aria-label="Close modal"
           >
             <XIcon width={20} height={20} />
