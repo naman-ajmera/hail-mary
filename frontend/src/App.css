@@ -2052,6 +2052,9 @@
    ========================================================================== */
 .hm-modal-card--ticket {
   max-width: 620px;
+  max-height: calc(100dvh - 3rem);
+  overflow-y: auto;
+  box-sizing: border-box;
 }
 
 .hm-ticket-header {
@@ -2376,6 +2379,9 @@
 /* Payment Modal */
 .hm-modal-card--payment {
   max-width: 500px;
+  max-height: calc(100dvh - 3rem);
+  overflow-y: auto;
+  box-sizing: border-box;
 }
 
 .hm-payment-summary-box {
