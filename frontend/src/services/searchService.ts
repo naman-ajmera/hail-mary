@@ -1,6 +1,7 @@
 import { request } from './apiClient'
 import type { BackendSearchResult, EventItem } from '../types/api'
 import { DEFAULT_POSTERS, KNOWN_ITEM_METADATA } from '../data/displayMetadata'
+import { getLowestTicketPrice } from '../data/showtimesData'
 
 interface SearchParams {
   q?: string
@@ -48,7 +49,7 @@ export async function searchEvents(params: SearchParams = {}): Promise<EventItem
       formats: meta?.formats ?? ['General Admission'],
       languages: meta?.languages ?? ['English'],
       venue: meta?.venue ?? `${result.city} Central Arena`,
-      priceFrom: meta?.priceFrom ?? 15.00,
+      priceFrom: getLowestTicketPrice(result.city || 'Dublin'),
       description: meta?.description ?? 'Exciting live experience and premier production.',
     }
   })
