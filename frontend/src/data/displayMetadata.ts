@@ -1,13 +1,8 @@
 import type { DisplayMetadata, EventItem } from '../types/api'
 
 /**
- * ============================================================================
- * DISPLAY-ONLY METADATA & FALLBACK REPOSITORY
- * ============================================================================
- * Note: These visual assets and metadata enrich the real backend responses
- * (which currently return { id, title, category, city }) with posters, ratings,
- * and venue descriptions until the backend microservice adds media support.
- * ============================================================================
+ * Display metadata and fallback information for movies and events.
+ * Used to enrich backend responses and homepage spotlight content.
  */
 
 export const DEFAULT_POSTERS: Record<string, string> = {
@@ -24,13 +19,13 @@ export const KNOWN_ITEM_METADATA: Record<string, DisplayMetadata> = {
     backdropUrl: 'https://images.unsplash.com/photo-1489599849927-2ee91cede3ba?auto=format&fit=crop&w=1200&q=80',
     rating: 8.9,
     votesCount: '48.2K',
-    duration: '2h 45m',
-    genres: ['Sci-Fi', 'Adventure', 'Action'],
+    duration: '2h 49m',
+    genres: ['Sci-Fi', 'Adventure', 'Drama'],
     formats: ['IMAX 3D', '4DX', '2D'],
     languages: ['English', 'Spanish'],
     venue: 'Cineworld Dublin, Parnell St',
     priceFrom: 13.50,
-    description: 'A mind-bending cinematic journey across unexplored interstellar reaches with state-of-the-art IMAX visuals and Dolby Atmos sound.',
+    description: 'A team of explorers travels through a wormhole in search of a new home for humanity.',
   },
   '2': {
     posterUrl: 'https://images.unsplash.com/photo-1514525253161-7a46d19cd819?auto=format&fit=crop&w=600&q=80',
@@ -38,25 +33,25 @@ export const KNOWN_ITEM_METADATA: Record<string, DisplayMetadata> = {
     rating: 9.4,
     votesCount: '21.5K',
     duration: '3h 30m',
-    genres: ['Electronic', 'Live Music', 'Festival'],
+    genres: ['Pop Rock', 'Alternative Rock', 'Live Music'],
     formats: ['Standing GA', 'VIP Lounge'],
     languages: ['Live'],
     venue: '3Arena, North Wall Quay, Dublin',
     priceFrom: 45.00,
-    description: 'Experience an electrifying night of rhythm, synths, and high-energy live performance featuring world-class visual production.',
+    description: 'A sample Coldplay concert featuring popular songs, colourful stage lighting and live musical performances.',
   },
   'movie-001': {
     posterUrl: 'https://images.unsplash.com/photo-1594909122845-11baa439b7bf?auto=format&fit=crop&w=600&q=80',
     backdropUrl: 'https://images.unsplash.com/photo-1489599849927-2ee91cede3ba?auto=format&fit=crop&w=1200&q=80',
     rating: 8.4,
     votesCount: '14.8K',
-    duration: '2h 15m',
-    genres: ['Mystery', 'Thriller', 'Drama'],
+    duration: '2h 28m',
+    genres: ['Sci-Fi', 'Action', 'Thriller'],
     formats: ['Standard 2D', 'Dolby Atmos'],
     languages: ['English'],
     venue: 'Odeon Point Square, Dublin',
     priceFrom: 11.50,
-    description: 'An edge-of-your-seat psychological thriller with unexpected twists from acclaimed visionary directors.',
+    description: 'A skilled thief enters the dreams of others and takes on a mission to plant an idea inside a subconscious mind.',
   },
   'concert-001': {
     posterUrl: 'https://images.unsplash.com/photo-1465847899084-d164df4dedc6?auto=format&fit=crop&w=600&q=80',
@@ -64,85 +59,85 @@ export const KNOWN_ITEM_METADATA: Record<string, DisplayMetadata> = {
     rating: 9.1,
     votesCount: '9.3K',
     duration: '2h 45m',
-    genres: ['Indie Rock', 'Acoustic'],
+    genres: ['Pop', 'Acoustic', 'Live Music'],
     formats: ['General Admission'],
     languages: ['Live Audio'],
     venue: 'The Olympia Theatre, Dublin',
     priceFrom: 32.00,
-    description: 'Intimate acoustic sets and roaring guitar anthems in historic Dublin city center.',
+    description: 'A sample live concert featuring acoustic guitar performances and popular songs by Ed Sheeran.',
   },
   'movie-002': {
     posterUrl: 'https://images.unsplash.com/photo-1446776811953-b23d57bd21aa?auto=format&fit=crop&w=600&q=80',
     backdropUrl: 'https://images.unsplash.com/photo-1451187580459-43490279c0fa?auto=format&fit=crop&w=1200&q=80',
     rating: 8.7,
     votesCount: '31.0K',
-    duration: '2h 30m',
-    genres: ['Sci-Fi', 'Space Fantasy'],
+    duration: '2h 46m',
+    genres: ['Sci-Fi', 'Adventure', 'Action'],
     formats: ['IMAX 2D', 'Standard'],
     languages: ['English'],
     venue: 'The Gate Cinema, Cork',
     priceFrom: 12.00,
-    description: 'Mankind voyages beyond the solar frontier on a perilous mission to recover deep space artifacts.',
+    description: 'Paul Atreides joins the Fremen on a journey of revenge, survival and the struggle for control of Arrakis.',
   },
 }
 
 /**
- * Featured spotlights for the Hero banner
+ * Featured spotlights for the Hero banner.
  */
 export const SPOTLIGHT_ITEMS: EventItem[] = [
   {
     id: 'spotlight-1',
-    title: 'Interstellar: The Horizon Premiere',
+    title: 'Interstellar',
     category: 'MOVIE',
     city: 'Dublin',
-    date: '2026-11-08',
+    date: 'Available Now',
     posterUrl: 'https://images.unsplash.com/photo-1536440136628-849c177e76a1?auto=format&fit=crop&w=600&q=80',
     backdropUrl: 'https://images.unsplash.com/photo-1489599849927-2ee91cede3ba?auto=format&fit=crop&w=1600&q=80',
     rating: 9.2,
     votesCount: '78.4K',
-    duration: '2h 55m',
+    duration: '2h 49m',
     genres: ['Sci-Fi', 'Adventure', 'Drama'],
     formats: ['IMAX 70MM', 'Dolby Cinema', '4DX'],
     languages: ['English'],
     venue: 'Cineworld IMAX, Dublin',
     priceFrom: 16.50,
-    description: 'Experience the ultimate cinematic spectacle on Irelands largest IMAX screen. Tickets selling fast for opening weekend.',
+    description: 'A team of explorers travels through a wormhole in search of a new home for humanity.',
   },
   {
     id: 'spotlight-2',
-    title: 'Dublin Neon Beats Live 2026',
+    title: 'Coldplay: Music of the Spheres',
     category: 'CONCERT',
     city: 'Dublin',
-    date: '2026-11-14',
+    date: 'Available Now',
     posterUrl: 'https://images.unsplash.com/photo-1470225620780-dba8ba36b745?auto=format&fit=crop&w=600&q=80',
     backdropUrl: 'https://images.unsplash.com/photo-1514525253161-7a46d19cd819?auto=format&fit=crop&w=1600&q=80',
     rating: 9.6,
     votesCount: '45.1K',
-    duration: '4h 00m',
-    genres: ['Electronic', 'Synthwave', 'DJ Sets'],
+    duration: '3h 30m',
+    genres: ['Pop Rock', 'Alternative Rock', 'Live Music'],
     formats: ['General Admission', 'VIP Golden Circle'],
     languages: ['Live Audio'],
     venue: '3Arena Dublin',
     priceFrom: 49.00,
-    description: 'The premier electronic and visual experience of the season featuring laser shows and world-touring headliners.',
+    description: 'A sample Coldplay concert featuring popular songs, colourful stage lighting and live musical performances.',
   },
   {
     id: 'spotlight-3',
-    title: 'The Space Adventure: Odyssey Cork',
+    title: 'Dune: Part Two',
     category: 'MOVIE',
     city: 'Cork',
-    date: '2026-11-20',
+    date: 'Available Now',
     posterUrl: 'https://images.unsplash.com/photo-1446776811953-b23d57bd21aa?auto=format&fit=crop&w=600&q=80',
     backdropUrl: 'https://images.unsplash.com/photo-1451187580459-43490279c0fa?auto=format&fit=crop&w=1600&q=80',
     rating: 8.8,
     votesCount: '29.3K',
-    duration: '2h 20m',
-    genres: ['Sci-Fi', 'Thriller'],
+    duration: '2h 46m',
+    genres: ['Sci-Fi', 'Adventure', 'Action'],
     formats: ['Digital 2D', 'Recliner Screen'],
     languages: ['English'],
     venue: 'The Gate Cinema, Cork',
     priceFrom: 12.50,
-    description: 'Critically acclaimed deep space exploration thriller now arriving at select premier theaters in Cork.',
+    description: 'Paul Atreides joins the Fremen on a journey of revenge, survival and the struggle for control of Arrakis.',
   },
 ]
 
