@@ -28,11 +28,20 @@ services:
       SERVER_PORT: 8081
     restart: unless-stopped
 
+  redis:
+    image: redis:7-alpine
+    ports: ["6379:6379"]
+    restart: unless-stopped
+
   booking-service:
     build: ./services/booking-service
     ports: ["8082:8082"]
     environment:
       SERVER_PORT: 8082
+      REDIS_HOST: redis
+      REDIS_PORT: 6379
+    depends_on:
+      - redis
     restart: unless-stopped
 
   search-service:
