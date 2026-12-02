@@ -35,6 +35,15 @@ export async function confirmBooking(
 }
 
 /**
+ * Cancels a pending booking and releases its Redis seat locks via POST /api/bookings/{id}/cancel.
+ */
+export async function cancelBooking(bookingId: string): Promise<BookingResponse> {
+  return await request<BookingResponse>(`/api/bookings/${encodeURIComponent(bookingId)}/cancel`, {
+    method: 'POST',
+  })
+}
+
+/**
  * Retrieves an existing booking by its UUID from GET /api/bookings/{id}.
  */
 export async function getBookingById(bookingId: string): Promise<BookingResponse> {

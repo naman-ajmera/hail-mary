@@ -9,7 +9,7 @@ import type { Stripe } from '@stripe/stripe-js'
 import type { EventItem } from '../../types/api'
 import type { Showtime, Seat, BookingResponse } from '../../types/booking'
 import type { User } from '../../types/user'
-import { createBooking, confirmBooking } from '../../services/bookingService'
+import { createBooking, confirmBooking, cancelBooking } from '../../services/bookingService'
 import { getStripe } from '../../services/stripeClient'
 import { TicketIcon, XIcon } from '../common/Icons'
 
@@ -189,10 +189,6 @@ function SimulatedCardForm({
 
   return (
     <form onSubmit={handleSimulatedSubmit} className="hm-payment-form">
-      <div className="hm-stripe-badge">
-        <span>⚡ Stripe Test Simulator</span>
-      </div>
-
       <div className="hm-form-group">
         <label htmlFor="sim-card-name">Cardholder Name</label>
         <input
@@ -383,8 +379,20 @@ export function PaymentModal({
     }
   }
 
+  const handleCancelAndClose = async () => {
+    if (isProcessing) return
+    if (pendingBooking && !isExpired) {
+      try {
+        await cancelBooking(pendingBooking.bookingId)
+      } catch (err) {
+        console.warn('Failed to cancel pending booking on modal close:', err)
+      }
+    }
+    onClose()
+  }
+
   return (
-    <div className="hm-modal-backdrop" onClick={onClose} role="dialog" aria-modal="true">
+    <div className="hm-modal-backdrop" onClick={handleCancelAndClose} role="dialog" aria-modal="true">
       <div className="hm-modal-card hm-modal-card--payment" onClick={(e) => e.stopPropagation()}>
         <div className="hm-modal-header">
           <div className="hm-modal-title">
@@ -394,7 +402,7 @@ export function PaymentModal({
           <button
             type="button"
             className="hm-icon-button"
-            onClick={onClose}
+            onClick={handleCancelAndClose}
             aria-label="Close modal"
           >
             <XIcon width={20} height={20} />
@@ -424,17 +432,6 @@ export function PaymentModal({
           </div>
         </div>
 
-        {/* Payment Method Switcher */}
-        <div className="hm-payment-method-tabs">
-          <button
-            type="button"
-            className={`hm-pay-tab ${paymentMethod === 'CARD' ? 'hm-pay-tab--active' : ''}`}
-            onClick={() => setPaymentMethod('CARD')}
-          >
-            💳 Stripe Card
-          </button>
-        </div>
-
         {/* Modal Body: Loading, Error, Expired, or Form */}
         {isInitializing ? (
           <div style={{ textAlign: 'center', padding: '2rem 1rem' }}>
@@ -452,7 +449,7 @@ export function PaymentModal({
             <button
               type="button"
               className="hm-button hm-button--small hm-button--primary"
-              onClick={onClose}
+              onClick={handleCancelAndClose}
             >
               Back to Seat Selection
             </button>
@@ -475,6 +472,16 @@ export function PaymentModal({
           </div>
         ) : (
           <>
+            {/* Payment Method Switcher */}
+            <div className="hm-payment-method-tabs">
+              <button
+                type="button"
+                className={`hm-pay-tab ${paymentMethod === 'CARD' ? 'hm-pay-tab--active' : ''}`}
+                onClick={() => setPaymentMethod('CARD')}
+              >
+                💳 Stripe Card
+              </button>
+            </div>
             {pendingBooking && (
               <div
                 style={{

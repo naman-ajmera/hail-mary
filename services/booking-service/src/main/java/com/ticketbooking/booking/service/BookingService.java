@@ -46,7 +46,7 @@ public class BookingService {
         for (String requestedSeat : request.seatIds()) {
             if (takenSeats.contains(requestedSeat)) {
                 throw new ResponseStatusException(HttpStatus.CONFLICT,
-                        "Seat " + requestedSeat + " is already booked for this showtime.");
+                        "Seat " + requestedSeat + " has been reserved now, please select another seat.");
             }
         }
 
@@ -166,6 +166,26 @@ public class BookingService {
         return mapToResponse(updated);
     }
 
+    @Transactional
+    public BookingResponse cancelBooking(String bookingId) {
+        BookingEntity entity = bookingRepository.findById(bookingId)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Booking not found with id: " + bookingId));
+
+        if ("CONFIRMED".equalsIgnoreCase(entity.getStatus())) {
+            return mapToResponse(entity);
+        }
+
+        if (!"CANCELLED".equalsIgnoreCase(entity.getStatus())) {
+            entity.setStatus("CANCELLED");
+            entity.setUpdatedAt(Instant.now().toString());
+            entity = bookingRepository.save(entity);
+        }
+
+        seatLockService.releaseLocks(entity.getShowId(), entity.getSeatIds(), entity.getBookingId());
+        log.info("Cancelled PENDING booking id={} and released Redis seat locks", bookingId);
+        return mapToResponse(entity);
+    }
+
     @Transactional(readOnly = true)
     public BookingResponse getBooking(String bookingId) {
         return bookingRepository.findById(bookingId)
@@ -180,6 +200,7 @@ public class BookingService {
         }
         return bookingRepository.findByUserIdOrderByCreatedAtDesc(userId)
                 .stream()
+                .filter(b -> "CONFIRMED".equalsIgnoreCase(b.getStatus()))
                 .map(this::mapToResponse)
                 .toList();
     }

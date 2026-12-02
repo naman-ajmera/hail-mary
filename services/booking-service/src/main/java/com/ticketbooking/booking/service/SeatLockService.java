@@ -49,7 +49,7 @@ public class SeatLockService {
                 rollbackKeys(acquiredKeys, bookingId);
                 throw new ResponseStatusException(
                         HttpStatus.CONFLICT,
-                        "Seat " + seatId + " is currently reserved by another user. Please choose another seat."
+                        "Seat " + seatId + " has been reserved now, please select another seat."
                 );
             }
 
