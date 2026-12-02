@@ -1863,24 +1863,7 @@
   color: #fff;
 }
 
-.hm-countdown-badge {
-  display: flex;
-  align-items: center;
-  gap: 0.35rem;
-  font-size: 0.8rem;
-  font-weight: 700;
-  background-color: rgba(245, 158, 11, 0.15);
-  border: 1px solid rgba(245, 158, 11, 0.4);
-  color: var(--accent-secondary);
-  padding: 0.25rem 0.55rem;
-  border-radius: var(--radius-sm);
-}
 
-.hm-countdown-badge--expired {
-  background-color: rgba(229, 9, 20, 0.15);
-  border-color: rgba(229, 9, 20, 0.4);
-  color: #f87171;
-}
 
 .hm-summary-event {
   display: flex;
@@ -2052,6 +2035,9 @@
    ========================================================================== */
 .hm-modal-card--ticket {
   max-width: 620px;
+  max-height: calc(100dvh - 3rem);
+  overflow-y: auto;
+  box-sizing: border-box;
 }
 
 .hm-ticket-header {
@@ -2376,6 +2362,9 @@
 /* Payment Modal */
 .hm-modal-card--payment {
   max-width: 500px;
+  max-height: calc(100dvh - 3rem);
+  overflow-y: auto;
+  box-sizing: border-box;
 }
 
 .hm-payment-summary-box {

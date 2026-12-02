@@ -85,13 +85,13 @@ export function SeatSelectionView({
   // Open payment dialog
   const handleProceedToPayment = () => {
     if (selectedSeatIds.length === 0) return
-    if (!currentUser) {
-      setWarningMessage('Please sign in to proceed with your booking reservation.')
-      if (onOpenAuthModal) {
-        onOpenAuthModal()
-      }
-      return
-    }
+  if (!currentUser) {
+  setWarningMessage(null)
+  if (onOpenAuthModal) {
+    onOpenAuthModal()
+  }
+  return
+}
     setIsPaymentModalOpen(true)
   }
 
