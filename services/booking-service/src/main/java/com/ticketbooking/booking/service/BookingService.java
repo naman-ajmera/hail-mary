@@ -23,15 +23,20 @@ public class BookingService {
 
     private final BookingRepository bookingRepository;
     private final StripeService stripeService;
+    private final SeatLockService seatLockService;
 
-    public BookingService(BookingRepository bookingRepository, StripeService stripeService) {
+    public BookingService(
+            BookingRepository bookingRepository,
+            StripeService stripeService,
+            SeatLockService seatLockService) {
         this.bookingRepository = bookingRepository;
         this.stripeService = stripeService;
+        this.seatLockService = seatLockService;
     }
 
     @Transactional
     public BookingResponse createBooking(String userId, CreateBookingRequest request) {
-        // Check for seat conflicts with already CONFIRMED bookings for this show
+        // 1. Check for seat conflicts with already CONFIRMED bookings in PostgreSQL
         List<BookingEntity> existingConfirmed = bookingRepository.findByShowIdAndStatus(request.showId(), "CONFIRMED");
         Set<String> takenSeats = new HashSet<>();
         for (BookingEntity b : existingConfirmed) {
@@ -41,55 +46,64 @@ public class BookingService {
         for (String requestedSeat : request.seatIds()) {
             if (takenSeats.contains(requestedSeat)) {
                 throw new ResponseStatusException(HttpStatus.CONFLICT,
-                        "Seat " + requestedSeat + " is already booked for this showtime.");
+                        "Seat " + requestedSeat + " has been reserved now, please select another seat.");
             }
         }
 
         String bookingId = UUID.randomUUID().toString();
-        String currency = (request.currency() != null && !request.currency().isBlank())
-                ? request.currency().toLowerCase()
-                : stripeService.getDefaultCurrency();
 
-        BigDecimal amount = request.totalAmount();
-        if (amount == null || amount.compareTo(BigDecimal.ZERO) <= 0) {
-            // Default calculation: €12.50 per seat + €1.50 fee
-            amount = BigDecimal.valueOf(request.seatIds().size())
-                    .multiply(BigDecimal.valueOf(12.50))
-                    .add(BigDecimal.valueOf(1.50 * request.seatIds().size()));
+        // 2. Atomically acquire pessimistic Redis locks (SET seatlock:{showId}:{seatId} {bookingId} NX EX 180)
+        seatLockService.acquireLocks(request.showId(), request.seatIds(), bookingId);
+
+        try {
+            String currency = (request.currency() != null && !request.currency().isBlank())
+                    ? request.currency().toLowerCase()
+                    : stripeService.getDefaultCurrency();
+
+            BigDecimal amount = request.totalAmount();
+            if (amount == null || amount.compareTo(BigDecimal.ZERO) <= 0) {
+                // Default calculation: €12.50 per seat + €1.50 fee
+                amount = BigDecimal.valueOf(request.seatIds().size())
+                        .multiply(BigDecimal.valueOf(12.50))
+                        .add(BigDecimal.valueOf(1.50 * request.seatIds().size()));
+            }
+
+            // Create Stripe PaymentIntent
+            StripeService.PaymentIntentResult intentResult = stripeService.createPaymentIntent(
+                    amount,
+                    currency,
+                    bookingId,
+                    "Tickets for event " + request.eventId() + ", show " + request.showId()
+            );
+
+            String now = Instant.now().toString();
+            BookingEntity entity = new BookingEntity(
+                    bookingId,
+                    userId,
+                    request.eventId(),
+                    request.showId(),
+                    request.seatIds(),
+                    amount,
+                    currency,
+                    "PENDING",
+                    intentResult.paymentIntentId(),
+                    intentResult.clientSecret(),
+                    null,
+                    now,
+                    null
+            );
+
+            BookingEntity saved = bookingRepository.save(entity);
+            log.info("Created PENDING booking id={} with paymentIntent={}", bookingId, intentResult.paymentIntentId());
+
+            return mapToResponse(saved);
+        } catch (RuntimeException ex) {
+            seatLockService.releaseLocks(request.showId(), request.seatIds(), bookingId);
+            throw ex;
         }
-
-        // Create Stripe PaymentIntent
-        StripeService.PaymentIntentResult intentResult = stripeService.createPaymentIntent(
-                amount,
-                currency,
-                bookingId,
-                "Tickets for event " + request.eventId() + ", show " + request.showId()
-        );
-
-        String now = Instant.now().toString();
-        BookingEntity entity = new BookingEntity(
-                bookingId,
-                userId,
-                request.eventId(),
-                request.showId(),
-                request.seatIds(),
-                amount,
-                currency,
-                "PENDING",
-                intentResult.paymentIntentId(),
-                intentResult.clientSecret(),
-                null,
-                now,
-                null
-        );
-
-        BookingEntity saved = bookingRepository.save(entity);
-        log.info("Created PENDING booking id={} with paymentIntent={}", bookingId, intentResult.paymentIntentId());
-
-        return mapToResponse(saved);
     }
 
-    @Transactional
+    @Transactional(noRollbackFor = ResponseStatusException.class)
     public BookingResponse confirmBooking(String bookingId, ConfirmBookingRequest request) {
         BookingEntity entity = bookingRepository.findById(bookingId)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Booking not found with id: " + bookingId));
@@ -99,6 +113,46 @@ public class BookingService {
             return mapToResponse(entity);
         }
 
+        if ("EXPIRED".equalsIgnoreCase(entity.getStatus())
+                || "CANCELLED".equalsIgnoreCase(entity.getStatus())
+                || "FAILED".equalsIgnoreCase(entity.getStatus())) {
+            throw new ResponseStatusException(
+                    HttpStatus.CONFLICT,
+                    "This booking is no longer active (status: " + entity.getStatus() + "). Please select your seats again."
+            );
+        }
+
+        // Verify the Redis pessimistic lock is still held by this booking (hasn't expired after 3 minutes)
+        if (!seatLockService.verifyLocksHeld(entity.getShowId(), entity.getSeatIds(), entity.getBookingId())) {
+            entity.setStatus("EXPIRED");
+            entity.setUpdatedAt(Instant.now().toString());
+            bookingRepository.save(entity);
+            throw new ResponseStatusException(
+                    HttpStatus.CONFLICT,
+                    "Your seat reservation expired before payment was completed. Please select your seats again."
+            );
+        }
+
+        // Belt-and-suspenders: ensure no other confirmed booking in PostgreSQL already holds any of these seats
+        List<BookingEntity> existingConfirmed = bookingRepository.findByShowIdAndStatus(entity.getShowId(), "CONFIRMED");
+        Set<String> takenSeats = new HashSet<>();
+        for (BookingEntity b : existingConfirmed) {
+            if (!b.getBookingId().equals(entity.getBookingId()) && b.getSeatIds() != null) {
+                takenSeats.addAll(b.getSeatIds());
+            }
+        }
+        for (String seatId : entity.getSeatIds()) {
+            if (takenSeats.contains(seatId)) {
+                entity.setStatus("CANCELLED");
+                entity.setUpdatedAt(Instant.now().toString());
+                bookingRepository.save(entity);
+                throw new ResponseStatusException(
+                        HttpStatus.CONFLICT,
+                        "Seat " + seatId + " has already been booked by another user."
+                );
+            }
+        }
+
         entity.setStatus("CONFIRMED");
         entity.setPaymentMethod(request != null && request.paymentMethod() != null
                 ? request.paymentMethod()
@@ -106,9 +160,30 @@ public class BookingService {
         entity.setUpdatedAt(Instant.now().toString());
 
         BookingEntity updated = bookingRepository.save(entity);
+        seatLockService.releaseLocks(entity.getShowId(), entity.getSeatIds(), entity.getBookingId());
         log.info("Booking id={} confirmed successfully via {}", bookingId, entity.getPaymentMethod());
 
         return mapToResponse(updated);
+    }
+
+    @Transactional
+    public BookingResponse cancelBooking(String bookingId) {
+        BookingEntity entity = bookingRepository.findById(bookingId)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Booking not found with id: " + bookingId));
+
+        if ("CONFIRMED".equalsIgnoreCase(entity.getStatus())) {
+            return mapToResponse(entity);
+        }
+
+        if (!"CANCELLED".equalsIgnoreCase(entity.getStatus())) {
+            entity.setStatus("CANCELLED");
+            entity.setUpdatedAt(Instant.now().toString());
+            entity = bookingRepository.save(entity);
+        }
+
+        seatLockService.releaseLocks(entity.getShowId(), entity.getSeatIds(), entity.getBookingId());
+        log.info("Cancelled PENDING booking id={} and released Redis seat locks", bookingId);
+        return mapToResponse(entity);
     }
 
     @Transactional(readOnly = true)
@@ -125,6 +200,7 @@ public class BookingService {
         }
         return bookingRepository.findByUserIdOrderByCreatedAtDesc(userId)
                 .stream()
+                .filter(b -> "CONFIRMED".equalsIgnoreCase(b.getStatus()))
                 .map(this::mapToResponse)
                 .toList();
     }
@@ -134,16 +210,19 @@ public class BookingService {
         if (showId == null || showId.isBlank()) {
             return Collections.emptyList();
         }
-        List<BookingEntity> bookings = bookingRepository.findByShowId(showId);
         Set<String> bookedSeats = new LinkedHashSet<>();
-        for (BookingEntity b : bookings) {
-            // Count seats as unavailable if booking is CONFIRMED or PENDING (active in checkout)
-            if (!"CANCELLED".equalsIgnoreCase(b.getStatus()) && !"FAILED".equalsIgnoreCase(b.getStatus())) {
-                if (b.getSeatIds() != null) {
-                    bookedSeats.addAll(b.getSeatIds());
-                }
+
+        // 1. Permanently confirmed seats from PostgreSQL
+        List<BookingEntity> confirmedBookings = bookingRepository.findByShowIdAndStatus(showId, "CONFIRMED");
+        for (BookingEntity b : confirmedBookings) {
+            if (b.getSeatIds() != null) {
+                bookedSeats.addAll(b.getSeatIds());
             }
         }
+
+        // 2. Temporarily locked seats (in-progress checkout, 180s TTL) from Redis
+        bookedSeats.addAll(seatLockService.getLockedSeatsForShow(showId));
+
         return new ArrayList<>(bookedSeats);
     }
 

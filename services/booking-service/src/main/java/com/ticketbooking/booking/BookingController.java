@@ -43,6 +43,14 @@ public class BookingController {
     }
 
     /**
+     * Cancels a pending booking and immediately releases its Redis seat locks.
+     */
+    @PostMapping("/{id}/cancel")
+    public BookingResponse cancel(@PathVariable String id) {
+        return bookingService.cancelBooking(id);
+    }
+
+    /**
      * Fetches details of a specific booking by ID.
      */
     @GetMapping("/{id}")

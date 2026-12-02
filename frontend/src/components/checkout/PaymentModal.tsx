@@ -9,7 +9,7 @@ import type { Stripe } from '@stripe/stripe-js'
 import type { EventItem } from '../../types/api'
 import type { Showtime, Seat, BookingResponse } from '../../types/booking'
 import type { User } from '../../types/user'
-import { createBooking, confirmBooking } from '../../services/bookingService'
+import { createBooking, confirmBooking, cancelBooking } from '../../services/bookingService'
 import { getStripe } from '../../services/stripeClient'
 import { TicketIcon, XIcon } from '../common/Icons'
 
@@ -189,10 +189,6 @@ function SimulatedCardForm({
 
   return (
     <form onSubmit={handleSimulatedSubmit} className="hm-payment-form">
-      <div className="hm-stripe-badge">
-        <span>⚡ Stripe Test Simulator</span>
-      </div>
-
       <div className="hm-form-group">
         <label htmlFor="sim-card-name">Cardholder Name</label>
         <input
@@ -260,6 +256,14 @@ function SimulatedCardForm({
   )
 }
 
+const SEAT_LOCK_TTL_SECONDS = 180
+
+function formatCountdown(totalSeconds: number): string {
+  const mins = Math.floor(totalSeconds / 60)
+  const secs = totalSeconds % 60
+  return `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`
+}
+
 export function PaymentModal({
   isOpen,
   event,
@@ -277,6 +281,7 @@ export function PaymentModal({
   const [initError, setInitError] = useState<string | null>(null)
   const [isProcessing, setIsProcessing] = useState(false)
   const [paymentError, setPaymentError] = useState<string | null>(null)
+  const [secondsLeft, setSecondsLeft] = useState<number>(SEAT_LOCK_TTL_SECONDS)
 
   const seatSubtotal = selectedSeats.reduce((acc, s) => acc + s.price, 0)
   const totalConvenienceFee = selectedSeats.length * 1.5
@@ -288,12 +293,14 @@ export function PaymentModal({
       setPendingBooking(null)
       setInitError(null)
       setPaymentError(null)
+      setSecondsLeft(SEAT_LOCK_TTL_SECONDS)
       return
     }
 
     let isCurrent = true
     setIsInitializing(true)
     setInitError(null)
+    setSecondsLeft(SEAT_LOCK_TTL_SECONDS)
 
     async function initCheckout() {
       try {
@@ -334,6 +341,19 @@ export function PaymentModal({
     }
   }, [isOpen, event.id, showtime.id, selectedSeats, grandTotal])
 
+  // Countdown timer for Redis seat-lock TTL once pendingBooking is created
+  useEffect(() => {
+    if (!isOpen || !pendingBooking) return
+
+    const timer = setInterval(() => {
+      setSecondsLeft((prev) => (prev <= 1 ? 0 : prev - 1))
+    }, 1000)
+
+    return () => clearInterval(timer)
+  }, [isOpen, pendingBooking])
+
+  const isExpired = pendingBooking !== null && secondsLeft === 0
+
   if (!isOpen) return null
 
   // Handle final confirmation with backend
@@ -359,8 +379,20 @@ export function PaymentModal({
     }
   }
 
+  const handleCancelAndClose = async () => {
+    if (isProcessing) return
+    if (pendingBooking && !isExpired) {
+      try {
+        await cancelBooking(pendingBooking.bookingId)
+      } catch (err) {
+        console.warn('Failed to cancel pending booking on modal close:', err)
+      }
+    }
+    onClose()
+  }
+
   return (
-    <div className="hm-modal-backdrop" onClick={onClose} role="dialog" aria-modal="true">
+    <div className="hm-modal-backdrop" onClick={handleCancelAndClose} role="dialog" aria-modal="true">
       <div className="hm-modal-card hm-modal-card--payment" onClick={(e) => e.stopPropagation()}>
         <div className="hm-modal-header">
           <div className="hm-modal-title">
@@ -370,7 +402,7 @@ export function PaymentModal({
           <button
             type="button"
             className="hm-icon-button"
-            onClick={onClose}
+            onClick={handleCancelAndClose}
             aria-label="Close modal"
           >
             <XIcon width={20} height={20} />
@@ -400,18 +432,7 @@ export function PaymentModal({
           </div>
         </div>
 
-        {/* Payment Method Switcher */}
-        <div className="hm-payment-method-tabs">
-          <button
-            type="button"
-            className={`hm-pay-tab ${paymentMethod === 'CARD' ? 'hm-pay-tab--active' : ''}`}
-            onClick={() => setPaymentMethod('CARD')}
-          >
-            💳 Stripe Card
-          </button>
-        </div>
-
-        {/* Modal Body: Loading, Error, or Form */}
+        {/* Modal Body: Loading, Error, Expired, or Form */}
         {isInitializing ? (
           <div style={{ textAlign: 'center', padding: '2rem 1rem' }}>
             <div className="hm-loading-spinner" style={{ margin: '0 auto 1rem auto' }} />
@@ -428,13 +449,61 @@ export function PaymentModal({
             <button
               type="button"
               className="hm-button hm-button--small hm-button--primary"
-              onClick={onClose}
+              onClick={handleCancelAndClose}
             >
               Back to Seat Selection
             </button>
           </div>
+        ) : isExpired ? (
+          <div style={{ padding: '1.5rem 0', textAlign: 'center' }}>
+            <div className="hm-auth-error" style={{ marginBottom: '1rem' }}>
+              ⏱️ Your reservation timer has expired. Please retry the booking.
+            </div>
+            <p style={{ fontSize: '0.85rem', color: 'var(--text-muted)', marginBottom: '1.25rem' }}>
+              Your temporary seat hold has been released so other guests may select these seats.
+            </p>
+            <button
+              type="button"
+              className="hm-button hm-button--small hm-button--primary"
+              onClick={() => window.location.reload()}
+            >
+              Refresh Page for Current Seat Status
+            </button>
+          </div>
         ) : (
           <>
+            {/* Payment Method Switcher */}
+            <div className="hm-payment-method-tabs">
+              <button
+                type="button"
+                className={`hm-pay-tab ${paymentMethod === 'CARD' ? 'hm-pay-tab--active' : ''}`}
+                onClick={() => setPaymentMethod('CARD')}
+              >
+                💳 Stripe Card
+              </button>
+            </div>
+            {pendingBooking && (
+              <div
+                style={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'space-between',
+                  padding: '0.6rem 0.9rem',
+                  marginBottom: '1rem',
+                  borderRadius: '8px',
+                  background: secondsLeft <= 30 ? 'rgba(239, 68, 68, 0.14)' : 'rgba(245, 158, 11, 0.12)',
+                  border: `1px solid ${secondsLeft <= 30 ? 'rgba(239, 68, 68, 0.4)' : 'rgba(245, 158, 11, 0.35)'}`,
+                  color: secondsLeft <= 30 ? '#fca5a5' : '#fcd34d',
+                  fontSize: '0.85rem',
+                  fontWeight: 500,
+                }}
+              >
+                <span>⏱️ Seats held for checkout</span>
+                <strong style={{ fontVariantNumeric: 'tabular-nums', fontSize: '0.95rem' }}>
+                  {formatCountdown(secondsLeft)}
+                </strong>
+              </div>
+            )}
             {(
               stripeInstance && pendingBooking?.stripeClientSecret ? (
                 <Elements

@@ -165,7 +165,10 @@ export function SeatSelectionView({
         showtime={showtime}
         selectedSeats={selectedSeats}
         currentUser={currentUser}
-        onClose={() => setIsPaymentModalOpen(false)}
+        onClose={() => {
+          setIsPaymentModalOpen(false)
+          fetchAndMergeBookedSeats()
+        }}
         onBookingSuccess={(booking, seats, paymentMethod) => {
           setIsPaymentModalOpen(false)
           onBookingSuccess(booking, seats, paymentMethod)
